@@ -3,9 +3,9 @@
 The App Effect es una **aplicación web estática** (SPA). No tiene backend: la lectura del Excel, el dibujo de cada certificado y la creación del ZIP ocurren en el navegador del usuario. Los datos de los participantes nunca salen del equipo.
 
 ## Vista general
-
+hi
 ```mermaid
-flowchart LR
+flowchart LR 
     subgraph Navegador["Navegador del usuario"]
         UI["App.vue<br/>(interfaz)"]
         PE["PreviewEditor.vue<br/>(vista previa + arrastre)"]
