@@ -1,0 +1,11 @@
+﻿node_modules
+dist
+*.local
+.env
+*.log
+
+# Capturas originales de los modelos (no se publican)
+Certficados/
+
+# Requiere token con scope 'workflow' (ver docs/04-despliegue.md)
+.github/

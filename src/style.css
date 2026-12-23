@@ -1,0 +1,15 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-lava: #780000;
+  --color-brick: #c1121f;
+  --color-space: #003049;
+  --color-papaya: #fdf0d5;
+  --color-steel: #669bbc;
+}
+
+body {
+  background: var(--color-papaya);
+  color: var(--color-space);
+  font-family: system-ui, 'Segoe UI', sans-serif;
+}

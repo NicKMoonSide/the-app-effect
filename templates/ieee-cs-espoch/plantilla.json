@@ -1,0 +1,17 @@
+﻿{
+  "nombre": "IEEE CS ESPOCH · Certificate of Completion",
+  "fondo": "fondo.png",
+  "campoNombre": {
+    "x": 0.18,
+    "y": 0.445,
+    "w": 0.64,
+    "h": 0.095,
+    "fuente": "Cormorant Garamond",
+    "estilo": "italic",
+    "peso": 500,
+    "color": "#14204f",
+    "tamano": 0.078,
+    "alineacion": "center"
+  }
+}
+
