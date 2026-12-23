@@ -10,7 +10,7 @@ flowchart LR
     end
     subgraph Fijo["Incluido en la app"]
         D["templates/mi-diseno/<br/>fondo.png + plantilla.json"] --> E[git push]
-        E --> F[GitHub Actions publica]
+        E --> F[scripts/deploy.ps1 publica]
         F --> G[Disponible para todos]
     end
     C -. para hacerlo fijo .-> D

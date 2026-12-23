@@ -47,7 +47,7 @@ flowchart LR
 | Lectura de datos | read-excel-file, PapaParse |
 | Salida | Canvas 2D, pdf-lib, JSZip |
 | Fuentes | @fontsource (Cormorant Garamond, Great Vibes, Montserrat) |
-| Despliegue | GitHub Pages con GitHub Actions |
+| Despliegue | GitHub Pages (rama `gh-pages`, script `scripts/deploy.ps1`) |
 
 ## Decisiones
 

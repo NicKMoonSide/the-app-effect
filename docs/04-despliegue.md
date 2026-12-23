@@ -17,19 +17,41 @@ Fuentes: [GitHub Docs: custom workflows](https://docs.github.com/pages/getting-s
 
 ## Cómo se publica
 
+Actualmente se publica con un script local que sube `dist/` a la rama `gh-pages`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy.ps1
+```
+
 ```mermaid
 flowchart LR
-    Dev[Cambio en el código<br/>o nuevo diseño en /templates] --> P[git push a main]
-    P --> A[GitHub Actions<br/>.github/workflows/deploy.yml]
-    A --> I[npm ci]
-    I --> B[npm run build<br/>vue-tsc + vite]
-    B --> U[Subir dist/ como artefacto]
-    U --> D[Deploy a GitHub Pages]
-    D --> W([https://usuario.github.io/the-app-effect/])
+    Dev[Cambio en el código<br/>o nuevo diseño en /templates] --> C[git push a main]
+    Dev --> S[scripts/deploy.ps1]
+    S --> B[npm run build<br/>vue-tsc + vite]
+    B --> G[push forzado de dist/<br/>a la rama gh-pages]
+    G --> W([https://nickmoonside.github.io/the-app-effect/])
+```
+
+### Automatizar con GitHub Actions (pendiente)
+
+El workflow `.github/workflows/deploy.yml` está listo en la carpeta local, pero no se subió: el token de `gh` no tiene el permiso `workflow` y GitHub rechaza archivos de Actions sin él. Para activarlo:
+
+```powershell
+gh auth refresh -h github.com -s workflow
+# quitar la línea ".github/" de .gitignore
+git add .github; git commit -m "CI: deploy a Pages"; git push
+gh api -X PUT repos/NicKMoonSide/the-app-effect/pages -f build_type=workflow
+```
+
+Desde entonces cada `git push` a `main` publica solo y el script deja de ser necesario.
+
+```mermaid
+flowchart LR
+    P[git push a main] --> A[GitHub Actions]
+    A --> I[npm ci] --> B[npm run build] --> U[artefacto dist/] --> D[Deploy a Pages]
 ```
 
 - `vite.config.ts` usa `base: './'`, así la app funciona dentro de la subruta `/the-app-effect/`.
-- El workflow también se puede lanzar a mano desde la pestaña **Actions → Deploy → Run workflow**.
 
 ## Desarrollo local
 

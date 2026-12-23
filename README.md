@@ -4,6 +4,8 @@ Generador masivo de certificados para IEEE CS ESPOCH. Subes un Excel, CSV o JSON
 
 Todo ocurre en el navegador: los datos no se envían a ningún servidor.
 
+**App publicada:** https://nickmoonside.github.io/the-app-effect/
+
 ## Uso rápido
 
 1. **Diseño:** elige uno incluido o pulsa **Subir mi diseño** (PNG/JPG/WEBP sin el nombre).
