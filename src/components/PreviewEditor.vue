@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { ref, watch, onMounted } from 'vue'
 import { dibujarCertificado } from '../lib/render'
 import type { CampoNombre } from '../lib/types'
@@ -46,10 +46,10 @@ function iniciar(e: PointerEvent, modo: Modo) {
 </script>
 
 <template>
-  <div ref="contenedor" class="relative w-full select-none overflow-hidden rounded-lg shadow-lg ring-1 ring-black/10">
+  <div ref="contenedor" class="relative w-full select-none overflow-hidden shadow-[0_30px_60px_-20px_rgb(0_0_0/0.6)]">
     <canvas ref="canvas" class="block h-auto w-full" />
     <div
-      class="absolute cursor-move border-2 border-dashed border-brick bg-brick/10"
+      class="absolute cursor-move border-2 border-dashed border-brick bg-brick/10 touch-none"
       :style="{
         left: campo.x * 100 + '%',
         top: campo.y * 100 + '%',

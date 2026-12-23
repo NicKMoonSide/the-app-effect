@@ -6,10 +6,47 @@
   --color-space: #003049;
   --color-papaya: #fdf0d5;
   --color-steel: #669bbc;
+
+  --font-display: 'Bowlby One', 'Arial Black', sans-serif;
+  --font-sans: 'Archivo Variable', 'Segoe UI', system-ui, sans-serif;
 }
 
-body {
-  background: var(--color-papaya);
-  color: var(--color-space);
-  font-family: system-ui, 'Segoe UI', sans-serif;
+@layer base {
+  html {
+    background: var(--color-space);
+    color: var(--color-space);
+    font-family: var(--font-sans);
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-steel);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brick);
+    color: var(--color-papaya);
+  }
+}
+
+@layer components {
+  /* Campo de formulario sobre papel */
+  .campo {
+    @apply w-full border-2 border-space bg-white px-2.5 py-1.5 text-sm text-space;
+  }
+
+  /* Mesa de corte bajo la vista previa: cuadrícula de imprenta */
+  .mesa-corte {
+    background-color: #0b3d5c;
+    background-image:
+      linear-gradient(rgb(102 155 188 / 0.35) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(102 155 188 / 0.35) 1px, transparent 1px),
+      linear-gradient(rgb(102 155 188 / 0.12) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(102 155 188 / 0.12) 1px, transparent 1px);
+    background-size:
+      80px 80px,
+      80px 80px,
+      16px 16px,
+      16px 16px;
+  }
 }

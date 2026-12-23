@@ -1,10 +1,16 @@
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
+import { AnimatePresence, MotionConfig } from 'motion-v'
 import PreviewEditor from './components/PreviewEditor.vue'
+import SelloListo from './components/SelloListo.vue'
+import SplitFlapText from './components/vendor/SplitFlapText.vue'
+import Confetti from './components/vendor/Confetti.vue'
 import { cargarPlantillas, leerConfigCampo, plantillaDesdeArchivo } from './lib/templates'
 import { adivinarColumnaNombre, leerArchivo, normalizarNombre, type TablaLeida } from './lib/parse'
 import { descargar, generarZip, type Formato } from './lib/export'
 import { FUENTES } from './lib/fonts'
+
+const PALETA = ['#780000', '#c1121f', '#003049', '#fdf0d5', '#669bbc']
 
 const plantillas = reactive(cargarPlantillas())
 const idSeleccionada = ref(plantillas[0]?.id ?? '')
@@ -56,12 +62,15 @@ function alCambiarFuente() {
 }
 
 const tabla = ref<TablaLeida | null>(null)
+const nombreArchivo = ref('')
 const columna = ref('')
 const normalizar = ref(true)
 const formatos = ref<Formato[]>(['pdf'])
 const error = ref('')
 const progreso = ref<{ hechos: number; total: number } | null>(null)
 const indicePrueba = ref(0)
+const listos = ref<number | null>(null)
+const confetti = ref<InstanceType<typeof Confetti>>()
 
 const nombres = computed(() => {
   if (!tabla.value || !columna.value) return []
@@ -72,23 +81,37 @@ const nombres = computed(() => {
 })
 const nombrePrueba = computed(() => nombres.value[indicePrueba.value] ?? 'Nombre Apellido Apellido')
 
+// Tablero: el tamaño de cada ficha se ajusta para que el nombre quepa en una fila.
+const textoTablero = computed(() => nombrePrueba.value.toLocaleUpperCase('es'))
+const tamanoTablero = computed(() => Math.max(14, Math.min(34, Math.floor(1100 / Math.max(textoTablero.value.length, 18)))))
+
+watch([nombres, idSeleccionada], () => (listos.value = null))
+
 async function alSubir(e: Event) {
   const archivo = (e.target as HTMLInputElement).files?.[0]
   if (!archivo) return
   error.value = ''
   try {
     tabla.value = await leerArchivo(archivo)
+    nombreArchivo.value = archivo.name
     columna.value = adivinarColumnaNombre(tabla.value.columnas)
     indicePrueba.value = 0
   } catch (err) {
     tabla.value = null
+    nombreArchivo.value = ''
     error.value = err instanceof Error ? err.message : String(err)
   }
+}
+
+function mover(paso: number) {
+  const n = nombres.value.length
+  if (n) indicePrueba.value = (indicePrueba.value + paso + n) % n
 }
 
 async function generar() {
   if (!plantilla.value || !nombres.value.length || !formatos.value.length) return
   error.value = ''
+  listos.value = null
   progreso.value = { hechos: 0, total: nombres.value.length }
   try {
     const zip = await generarZip(
@@ -99,6 +122,8 @@ async function generar() {
       (hechos, total) => (progreso.value = { hechos, total }),
     )
     descargar(zip, 'certificados.zip')
+    listos.value = nombres.value.length
+    confetti.value?.fire({ particleCount: 140, spread: 80, startVelocity: 45, origin: { x: 0.2, y: 0.9 }, colors: PALETA })
   } catch (err) {
     error.value = err instanceof Error ? err.message : String(err)
   } finally {
@@ -115,145 +140,218 @@ function guardarConfig() {
   )
 }
 
-const num = 'w-full rounded border border-steel/60 bg-white px-2 py-1 text-sm'
+const puedeGenerar = computed(() => !!plantilla.value && nombres.value.length > 0 && formatos.value.length > 0)
+const textoBoton = computed(() => {
+  if (progreso.value) return `Generando ${progreso.value.hechos} de ${progreso.value.total}`
+  if (!nombres.value.length) return 'Generar certificados'
+  return nombres.value.length === 1 ? 'Generar 1 certificado' : `Generar ${nombres.value.length} certificados`
+})
 </script>
 
 <template>
-  <header class="bg-space text-papaya">
-    <div class="mx-auto flex max-w-7xl items-center justify-between px-6 py-4">
-      <h1 class="text-2xl font-black uppercase tracking-wide">The App <span class="text-brick">Effect</span></h1>
-      <p class="text-sm text-steel">Generador masivo de certificados</p>
-    </div>
-    <div class="h-1 bg-gradient-to-r from-lava via-brick to-steel" />
-  </header>
+  <MotionConfig reduced-motion="user">
+    <Confetti
+      ref="confetti"
+      manualstart
+      :global-options="{ disableForReducedMotion: true }"
+      class="pointer-events-none fixed inset-0 z-50 h-full w-full"
+    />
 
-  <main class="mx-auto grid max-w-7xl gap-6 px-6 py-6 lg:grid-cols-[360px_1fr]">
-    <aside class="space-y-5">
-      <section class="rounded-lg bg-white p-4 shadow">
-        <h2 class="mb-2 font-bold text-lava">1. Diseño</h2>
-        <select v-model="idSeleccionada" :class="num">
-          <option v-for="p in plantillas" :key="p.id" :value="p.id">
-            {{ p.subida ? '⬆ ' : '' }}{{ p.nombre }}
-          </option>
-        </select>
-        <div class="mt-3 flex flex-wrap gap-2 text-sm">
-          <label class="cursor-pointer rounded bg-space px-3 py-1.5 text-papaya hover:bg-lava">
-            Subir mi diseño
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="hidden" @change="alSubirDiseno" />
-          </label>
-          <button v-if="plantilla?.subida" class="rounded bg-steel/30 px-3 py-1.5" @click="quitarDiseno">Quitar</button>
+    <div class="flex min-h-screen flex-col">
+      <header class="bg-lava text-papaya">
+        <div class="mx-auto flex max-w-[1400px] flex-wrap items-end justify-between gap-x-8 gap-y-1 px-6 pt-6 pb-4">
+          <h1 class="font-display text-[clamp(2.2rem,5vw,3.75rem)] leading-[0.9]">The App Effect</h1>
+          <p class="pb-1 text-sm text-papaya/75">IEEE Computer Society, rama estudiantil ESPOCH</p>
         </div>
-        <p class="mt-2 text-xs text-space/70">
-          PNG, JPG o WEBP sin el nombre impreso. Para buena impresión, al menos 3000 px de ancho.
-        </p>
-        <p v-if="errorDiseno" class="mt-2 text-sm text-brick">{{ errorDiseno }}</p>
-        <p v-if="!plantillas.length" class="mt-2 text-sm text-brick">
-          No hay diseños. Sube uno o agrega una carpeta en /templates con fondo.png y plantilla.json.
-        </p>
-      </section>
+      </header>
 
-      <section class="rounded-lg bg-white p-4 shadow">
-        <h2 class="mb-2 font-bold text-lava">2. Participantes</h2>
-        <input
-          type="file"
-          accept=".xlsx,.csv,.json,.txt"
-          class="block w-full text-sm file:mr-3 file:rounded file:border-0 file:bg-space file:px-3 file:py-1.5 file:text-papaya"
-          @change="alSubir"
-        />
-        <template v-if="tabla">
-          <label class="mt-3 block text-sm">Columna con el nombre</label>
-          <select v-model="columna" :class="num">
-            <option v-for="c in tabla.columnas" :key="c" :value="c">{{ c }}</option>
-          </select>
-          <label class="mt-3 flex items-center gap-2 text-sm">
-            <input v-model="normalizar" type="checkbox" class="accent-brick" />
-            Normalizar mayúsculas (Juan Pérez Soto)
-          </label>
-          <p class="mt-2 text-sm text-space/70">{{ nombres.length }} participantes</p>
-          <div v-if="nombres.length" class="mt-2 flex items-center gap-2 text-sm">
-            <button class="rounded bg-steel/30 px-2 py-1" @click="indicePrueba = Math.max(0, indicePrueba - 1)">‹</button>
-            <span class="flex-1 truncate text-center">Vista previa: {{ indicePrueba + 1 }}/{{ nombres.length }}</span>
-            <button
-              class="rounded bg-steel/30 px-2 py-1"
-              @click="indicePrueba = Math.min(nombres.length - 1, indicePrueba + 1)"
-            >
-              ›
-            </button>
+      <!-- Tablero: muestra el nombre que se está previsualizando -->
+      <section class="border-b-4 border-brick bg-[#00202f]" aria-label="Nombre en la vista previa">
+        <div class="mx-auto flex max-w-[1400px] items-center gap-4 px-6 py-4">
+          <button
+            class="grid h-10 w-10 shrink-0 place-items-center border-2 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
+            :disabled="nombres.length < 2"
+            aria-label="Participante anterior"
+            @click="mover(-1)"
+          >
+            ‹
+          </button>
+          <div class="min-w-0 flex-1 overflow-x-auto py-1">
+            <SplitFlapText
+              :text="textoTablero"
+              :font-size="tamanoTablero"
+              :pad-to="0"
+              :loop="false"
+              :gap="3"
+              :tile-radius="3"
+              :flips-per-char="6"
+              :stagger="0.03"
+              :depth="0.7"
+              charset="alpha"
+              tile-color="#0a3550"
+              text-color="#fdf0d5"
+            />
           </div>
-        </template>
-      </section>
-
-      <section v-if="plantilla" class="rounded-lg bg-white p-4 shadow">
-        <h2 class="mb-2 font-bold text-lava">3. Posición del nombre</h2>
-        <p class="mb-3 text-xs text-space/70">Arrastra la caja en la vista previa o ajusta aquí.</p>
-        <div class="grid grid-cols-2 gap-2 text-sm">
-          <label class="col-span-2">Fuente
-            <select v-model="plantilla.campoNombre.fuente" :class="num" @change="alCambiarFuente">
-              <option v-for="f in FUENTES" :key="f.nombre" :value="f.nombre">{{ f.nombre }}</option>
-            </select>
-          </label>
-          <label>Grosor
-            <select v-model.number="plantilla.campoNombre.peso" :class="num">
-              <option v-for="w in pesosDisponibles" :key="w" :value="w">{{ w }}</option>
-            </select>
-          </label>
-          <label>Estilo
-            <select v-model="plantilla.campoNombre.estilo" :class="num">
-              <option value="italic">Cursiva</option>
-              <option value="normal">Normal</option>
-            </select>
-          </label>
-          <label>Tamaño máx.
-            <input v-model.number="plantilla.campoNombre.tamano" type="number" step="0.002" min="0.01" max="0.3" :class="num" />
-          </label>
-          <label>Color
-            <input v-model="plantilla.campoNombre.color" type="color" class="h-8 w-full rounded border border-steel/60" />
-          </label>
-          <label class="col-span-2">Alineación
-            <select v-model="plantilla.campoNombre.alineacion" :class="num">
-              <option value="left">Izquierda</option>
-              <option value="center">Centro</option>
-              <option value="right">Derecha</option>
-            </select>
-          </label>
-        </div>
-        <div class="mt-3 flex flex-col items-start gap-1 text-sm">
-          <button class="text-brick underline" @click="guardarConfig">Descargar configuración (plantilla.json)</button>
-          <label class="cursor-pointer text-brick underline">
-            Cargar configuración guardada
-            <input type="file" accept=".json,application/json" class="hidden" @change="alCargarConfig" />
-          </label>
+          <p class="hidden shrink-0 text-right text-sm text-steel sm:block">
+            <template v-if="nombres.length">
+              <span class="font-display text-2xl text-papaya">{{ indicePrueba + 1 }}</span> de {{ nombres.length }}
+            </template>
+            <template v-else>Sube la lista para ver<br />cada nombre aquí</template>
+          </p>
+          <button
+            class="grid h-10 w-10 shrink-0 place-items-center border-2 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
+            :disabled="nombres.length < 2"
+            aria-label="Participante siguiente"
+            @click="mover(1)"
+          >
+            ›
+          </button>
         </div>
       </section>
 
-      <section class="rounded-lg bg-white p-4 shadow">
-        <h2 class="mb-2 font-bold text-lava">4. Generar</h2>
-        <div class="flex gap-4 text-sm">
-          <label class="flex items-center gap-1"><input v-model="formatos" type="checkbox" value="pdf" class="accent-brick" /> PDF</label>
-          <label class="flex items-center gap-1"><input v-model="formatos" type="checkbox" value="png" class="accent-brick" /> PNG</label>
-        </div>
-        <button
-          class="mt-3 w-full rounded bg-brick px-4 py-2 font-bold text-papaya transition hover:bg-lava disabled:cursor-not-allowed disabled:opacity-40"
-          :disabled="!nombres.length || !formatos.length || !!progreso"
-          @click="generar"
-        >
-          {{ progreso ? `Generando ${progreso.hechos}/${progreso.total}…` : `Generar ${nombres.length || ''} certificados` }}
-        </button>
-        <div v-if="progreso" class="mt-2 h-2 overflow-hidden rounded bg-steel/30">
-          <div class="h-full bg-brick transition-all" :style="{ width: (progreso.hechos / progreso.total) * 100 + '%' }" />
-        </div>
-        <p v-if="error" class="mt-2 text-sm text-brick">{{ error }}</p>
-      </section>
-    </aside>
+      <main class="mx-auto grid w-full max-w-[1400px] flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[390px_minmax(0,1fr)]">
+        <!-- Pliego de pasos -->
+        <aside class="bg-papaya text-space">
+          <ol class="divide-y-2 divide-space/15">
+            <li class="px-6 py-5">
+              <h2 class="mb-3 flex items-baseline gap-3 text-lg font-bold">
+                <span class="font-display text-3xl text-brick">1</span> Diseño
+              </h2>
+              <select v-model="idSeleccionada" class="campo" aria-label="Diseño">
+                <option v-for="p in plantillas" :key="p.id" :value="p.id">
+                  {{ p.nombre }}{{ p.subida ? ' (subido)' : '' }}
+                </option>
+              </select>
+              <div class="mt-3 flex flex-wrap gap-2 text-sm">
+                <label class="cursor-pointer bg-space px-3 py-1.5 font-semibold text-papaya hover:bg-[#00202f] focus-within:outline-3 focus-within:outline-steel">
+                  Subir mi diseño
+                  <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" class="sr-only" @change="alSubirDiseno" />
+                </label>
+                <button v-if="plantilla?.subida" class="border-2 border-space px-3 py-1 font-semibold hover:bg-space/10" @click="quitarDiseno">
+                  Quitar este diseño
+                </button>
+              </div>
+              <p class="mt-2 text-xs text-space/70">
+                PNG, JPG o WEBP con el espacio del nombre vacío. Para imprimir, mejor desde 3000 px de ancho.
+              </p>
+              <p v-if="errorDiseno" class="mt-2 text-sm font-semibold text-brick">{{ errorDiseno }}</p>
+            </li>
 
-    <section>
-      <PreviewEditor
-        v-if="plantilla"
-        :key="plantilla.id"
-        v-model:campo="plantilla.campoNombre"
-        :fondo-url="plantilla.fondoUrl"
-        :nombre="nombrePrueba"
-      />
-    </section>
-  </main>
+            <li class="px-6 py-5">
+              <h2 class="mb-3 flex items-baseline gap-3 text-lg font-bold">
+                <span class="font-display text-3xl text-brick">2</span> Participantes
+              </h2>
+              <label class="flex cursor-pointer items-center gap-3 border-2 border-dashed border-space/50 px-3 py-3 text-sm hover:border-space focus-within:outline-3 focus-within:outline-steel">
+                <span class="bg-space px-3 py-1.5 font-semibold text-papaya">Elegir archivo</span>
+                <span class="truncate text-space/70">{{ nombreArchivo || 'Excel, CSV o JSON' }}</span>
+                <input type="file" accept=".xlsx,.csv,.json,.txt" class="sr-only" @change="alSubir" />
+              </label>
+              <template v-if="tabla">
+                <label class="mt-3 block text-sm font-semibold">Columna con el nombre
+                  <select v-model="columna" class="campo mt-1 font-normal">
+                    <option v-for="c in tabla.columnas" :key="c" :value="c">{{ c }}</option>
+                  </select>
+                </label>
+                <label class="mt-3 flex items-center gap-2 text-sm">
+                  <input v-model="normalizar" type="checkbox" class="h-4 w-4 accent-brick" />
+                  Corregir mayúsculas («juan PÉREZ» pasa a «Juan Pérez»)
+                </label>
+                <p class="mt-2 text-sm">
+                  <strong>{{ nombres.length }}</strong> {{ nombres.length === 1 ? 'nombre encontrado' : 'nombres encontrados' }}
+                </p>
+              </template>
+              <p v-if="error && !progreso" class="mt-2 text-sm font-semibold text-brick">{{ error }}</p>
+            </li>
+
+            <li v-if="plantilla" class="px-6 py-5">
+              <h2 class="mb-1 flex items-baseline gap-3 text-lg font-bold">
+                <span class="font-display text-3xl text-brick">3</span> Nombre en el certificado
+              </h2>
+              <p class="mb-3 text-xs text-space/70">Arrastra el recuadro rojo sobre el diseño. La esquina cambia su tamaño.</p>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
+                <label class="col-span-2">Fuente
+                  <select v-model="plantilla.campoNombre.fuente" class="campo mt-1" @change="alCambiarFuente">
+                    <option v-for="f in FUENTES" :key="f.nombre" :value="f.nombre">{{ f.nombre }}</option>
+                  </select>
+                </label>
+                <label>Grosor
+                  <select v-model.number="plantilla.campoNombre.peso" class="campo mt-1">
+                    <option v-for="w in pesosDisponibles" :key="w" :value="w">{{ w }}</option>
+                  </select>
+                </label>
+                <label>Estilo
+                  <select v-model="plantilla.campoNombre.estilo" class="campo mt-1">
+                    <option value="italic">Cursiva</option>
+                    <option value="normal">Normal</option>
+                  </select>
+                </label>
+                <label>Tamaño máximo
+                  <input v-model.number="plantilla.campoNombre.tamano" type="number" step="0.002" min="0.01" max="0.3" class="campo mt-1" />
+                </label>
+                <label>Color
+                  <input v-model="plantilla.campoNombre.color" type="color" class="mt-1 h-[34px] w-full border-2 border-space bg-white p-0.5" />
+                </label>
+                <label class="col-span-2">Alineación
+                  <select v-model="plantilla.campoNombre.alineacion" class="campo mt-1">
+                    <option value="left">Izquierda</option>
+                    <option value="center">Centro</option>
+                    <option value="right">Derecha</option>
+                  </select>
+                </label>
+              </div>
+              <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-brick">
+                <button class="underline decoration-2 underline-offset-2 hover:text-lava" @click="guardarConfig">Guardar posición</button>
+                <label class="cursor-pointer underline decoration-2 underline-offset-2 hover:text-lava focus-within:outline-3 focus-within:outline-steel">
+                  Cargar posición guardada
+                  <input type="file" accept=".json,application/json" class="sr-only" @change="alCargarConfig" />
+                </label>
+              </div>
+            </li>
+
+            <li class="px-6 py-5">
+              <h2 class="mb-3 flex items-baseline gap-3 text-lg font-bold">
+                <span class="font-display text-3xl text-brick">4</span> Descargar
+              </h2>
+              <fieldset class="flex gap-5 text-sm">
+                <legend class="sr-only">Formatos</legend>
+                <label class="flex items-center gap-2"><input v-model="formatos" type="checkbox" value="pdf" class="h-4 w-4 accent-brick" /> PDF</label>
+                <label class="flex items-center gap-2"><input v-model="formatos" type="checkbox" value="png" class="h-4 w-4 accent-brick" /> PNG</label>
+              </fieldset>
+              <button
+                class="relative mt-4 w-full overflow-hidden bg-brick px-4 py-4 font-display text-xl text-papaya transition-[transform,background-color] hover:bg-lava active:translate-y-0.5 disabled:cursor-not-allowed disabled:bg-space/25 disabled:text-space/50"
+                :disabled="!puedeGenerar || !!progreso"
+                @click="generar"
+              >
+                <span
+                  v-if="progreso"
+                  class="absolute inset-y-0 left-0 bg-lava transition-[width]"
+                  :style="{ width: (progreso.hechos / progreso.total) * 100 + '%' }"
+                />
+                <span class="relative">{{ textoBoton }}</span>
+              </button>
+              <p v-if="!formatos.length" class="mt-2 text-sm text-brick">Marca al menos un formato.</p>
+            </li>
+          </ol>
+        </aside>
+
+        <!-- Mesa de corte con la vista previa -->
+        <section class="mesa-corte relative flex items-start justify-center p-6 lg:p-12" aria-label="Vista previa">
+          <div v-if="plantilla" class="relative w-full max-w-[1100px]">
+            <PreviewEditor
+              :key="plantilla.id"
+              v-model:campo="plantilla.campoNombre"
+              :fondo-url="plantilla.fondoUrl"
+              :nombre="nombrePrueba"
+            />
+            <AnimatePresence>
+              <SelloListo v-if="listos" :key="listos" :total="listos" />
+            </AnimatePresence>
+          </div>
+          <p v-else class="mt-20 max-w-sm text-center text-papaya">
+            Sube un diseño en el paso 1 para empezar.
+          </p>
+        </section>
+      </main>
+    </div>
+  </MotionConfig>
 </template>

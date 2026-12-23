@@ -8,6 +8,8 @@ import '@fontsource/montserrat/600.css'
 import '@fontsource/montserrat/700.css'
 import '@fontsource/montserrat/600-italic.css'
 import '@fontsource/montserrat/700-italic.css'
+import '@fontsource/bowlby-one/400.css'
+import '@fontsource-variable/archivo/wdth.css'
 import './style.css'
 import App from './App.vue'
 

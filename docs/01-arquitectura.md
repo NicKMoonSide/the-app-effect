@@ -36,6 +36,31 @@ flowchart LR
 | `src/lib/render.ts` | Dibuja fondo + nombre en un `<canvas>` a resolución completa. Reduce la letra si el nombre no cabe. |
 | `src/lib/export.ts` | Convierte cada canvas a PNG y PDF (pdf-lib) y los empaqueta en un ZIP (JSZip). |
 | `src/lib/fonts.ts` | Lista de fuentes disponibles. Las de Google Fonts van empaquetadas con `@fontsource`. |
+| `src/components/SelloListo.vue` | Sello que se estampa sobre la vista previa al terminar un lote (motion-v). |
+| `src/components/vendor/` | Componentes copiados de Vue Bits (tablero split-flap) e Inspira UI (confeti). Ver `THIRD_PARTY.md`. |
+
+## Dirección de arte
+
+Guiada por la skill `frontend-design` de Anthropic. La idea es una **imprenta**: la app es la mesa donde se preparan y estampan certificados.
+
+```mermaid
+flowchart TB
+    H["Cabecera Molten Lava<br/>logo en Bowlby One"] --> B["Tablero split-flap<br/>muestra el nombre en vista previa"]
+    B --> P["Pliego Papaya Whip<br/>pasos 1 a 4"] & M["Mesa de corte Deep Space Blue<br/>cuadrícula + certificado"]
+    M --> S["Al generar: sello rojo + confeti con la paleta"]
+```
+
+| Token | Uso |
+|---|---|
+| Molten Lava `#780000` | Cabecera, hover del botón principal |
+| Brick Red `#C1121F` | Acción principal, números de paso, sello |
+| Deep Space Blue `#003049` | Fondo general, texto, mesa de corte |
+| Papaya Whip `#FDF0D5` | Pliego de pasos, texto sobre oscuro |
+| Steel Blue `#669BBC` | Cuadrícula de la mesa, foco del teclado |
+| Bowlby One | Logo, números de paso, botón principal |
+| Archivo | Todo el texto de la interfaz |
+
+El único elemento llamativo es el **tablero split-flap**: anima cuando cambia el nombre (al cargar y con ‹ ›). El resto de la interfaz es plano. Las animaciones respetan `prefers-reduced-motion`.
 
 ## Stack
 
@@ -44,6 +69,7 @@ flowchart LR
 | UI | Vue 3 + TypeScript |
 | Build | Vite |
 | Estilos | Tailwind CSS 4 con la paleta como tokens (`lava`, `brick`, `space`, `papaya`, `steel`) |
+| Animación | motion-v, canvas-confetti, componentes de Vue Bits e Inspira UI |
 | Lectura de datos | read-excel-file, PapaParse |
 | Salida | Canvas 2D, pdf-lib, JSZip |
 | Fuentes | @fontsource (Cormorant Garamond, Great Vibes, Montserrat) |
