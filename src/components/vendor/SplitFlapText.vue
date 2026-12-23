@@ -134,7 +134,7 @@ const buildSequence = (target: string, flips: number, charset: string) => {
   return steps;
 };
 
-const toGlyph = (char: string) => (char === ' ' ? 'Â ' : char);
+const toGlyph = (char: string) => (char === ' ' ? ' ' : char);
 
 const shuffleIndices = (count: number) => {
   const list = Array.from({ length: count }, (_, index) => index);

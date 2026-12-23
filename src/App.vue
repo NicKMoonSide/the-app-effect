@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { AnimatePresence, MotionConfig } from 'motion-v'
 import PreviewEditor from './components/PreviewEditor.vue'
 import SelloListo from './components/SelloListo.vue'
@@ -81,9 +81,55 @@ const nombres = computed(() => {
 })
 const nombrePrueba = computed(() => nombres.value[indicePrueba.value] ?? 'Nombre Apellido Apellido')
 
-// Tablero: el tamaño de cada ficha se ajusta para que el nombre quepa en una fila.
-const textoTablero = computed(() => nombrePrueba.value.toLocaleUpperCase('es'))
-const tamanoTablero = computed(() => Math.max(14, Math.min(34, Math.floor(1100 / Math.max(textoTablero.value.length, 18)))))
+// Tablero: el nombre se parte en dos filas (por la palabra más cercana a la mitad)
+// y el tamaño de las fichas se calcula para que quepan sin barra de desplazamiento.
+const tablero = ref<HTMLElement>()
+const anchoTablero = ref(800)
+let observador: ResizeObserver | undefined
+onMounted(() => {
+  observador = new ResizeObserver(([e]) => (anchoTablero.value = e.contentRect.width))
+  if (tablero.value) observador.observe(tablero.value)
+})
+onBeforeUnmount(() => observador?.disconnect())
+
+const lineasTablero = computed(() => {
+  const texto = nombrePrueba.value.toLocaleUpperCase('es').replace(/\s+/g, ' ').trim()
+  const palabras = texto.split(' ')
+  const minFilas = texto.length > 16 ? 2 : 1
+  const maxFilas = anchoTablero.value < 420 ? 3 : 2
+  let mejor: string[] = [texto]
+  let mejorTam = -1
+  for (let filas = minFilas; filas <= Math.min(maxFilas, palabras.length); filas++) {
+    const lineas = repartir(palabras, filas)
+    const tam = tamanoPara(Math.max(...lineas.map((l) => l.length)))
+    if (tam > mejorTam) [mejor, mejorTam] = [lineas, tam]
+  }
+  return mejor
+})
+
+/** Reparte las palabras en `filas` líneas minimizando la línea más larga. */
+function repartir(palabras: string[], filas: number): string[] {
+  if (filas <= 1) return [palabras.join(' ')]
+  let mejor: string[] = []
+  let peor = Infinity
+  for (let i = 1; i <= palabras.length - filas + 1; i++) {
+    const resto = repartir(palabras.slice(i), filas - 1)
+    const lineas = [palabras.slice(0, i).join(' '), ...resto]
+    const larga = Math.max(...lineas.map((l) => l.length))
+    if (larga < peor) [mejor, peor] = [lineas, larga]
+  }
+  return mejor
+}
+
+const GAP_FICHA = 3
+/** Tamaño de letra para que `n` fichas (0.78em + espacio) quepan en el ancho disponible. */
+function tamanoPara(n: number) {
+  n = Math.max(n, 10)
+  const porAncho = (anchoTablero.value - GAP_FICHA * (n - 1)) / (0.78 * n)
+  return Math.max(10, Math.min(34, Math.floor(porAncho)))
+}
+const columnasTablero = computed(() => Math.max(...lineasTablero.value.map((l) => l.length), 10))
+const tamanoTablero = computed(() => tamanoPara(columnasTablero.value))
 
 watch([nombres, idSeleccionada], () => (listos.value = null))
 
@@ -167,22 +213,25 @@ const textoBoton = computed(() => {
 
       <!-- Tablero: muestra el nombre que se está previsualizando -->
       <section class="border-b-4 border-brick bg-[#00202f]" aria-label="Nombre en la vista previa">
-        <div class="mx-auto flex max-w-[1400px] items-center gap-4 px-6 py-4">
+        <div class="mx-auto flex max-w-[1400px] items-center gap-2 px-3 py-4 sm:gap-4 sm:px-6">
           <button
-            class="grid h-10 w-10 shrink-0 place-items-center border-2 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
+            class="grid h-8 w-8 shrink-0 place-items-center border-2 sm:h-10 sm:w-10 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
             :disabled="nombres.length < 2"
             aria-label="Participante anterior"
             @click="mover(-1)"
           >
             ‹
           </button>
-          <div class="min-w-0 flex-1 overflow-x-auto py-1">
+          <div ref="tablero" class="flex min-w-0 flex-1 flex-col items-center gap-1 overflow-hidden py-1">
             <SplitFlapText
-              :text="textoTablero"
+              v-for="(linea, i) in lineasTablero"
+              :key="i"
+              :text="linea"
               :font-size="tamanoTablero"
-              :pad-to="0"
+              :pad-to="columnasTablero"
+              align="center"
               :loop="false"
-              :gap="3"
+              :gap="GAP_FICHA"
               :tile-radius="3"
               :flips-per-char="6"
               :stagger="0.03"
@@ -199,7 +248,7 @@ const textoBoton = computed(() => {
             <template v-else>Sube la lista para ver<br />cada nombre aquí</template>
           </p>
           <button
-            class="grid h-10 w-10 shrink-0 place-items-center border-2 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
+            class="grid h-8 w-8 shrink-0 place-items-center border-2 sm:h-10 sm:w-10 border-steel text-xl text-papaya hover:bg-steel hover:text-space disabled:opacity-30"
             :disabled="nombres.length < 2"
             aria-label="Participante siguiente"
             @click="mover(1)"
